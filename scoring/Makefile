@@ -1,4 +1,4 @@
-.PHONY: install up observability down lint fmt typecheck test load scale poison \
+.PHONY: install up observability down lint fmt typecheck test load scale poison agent \
 	api worker source experiment plot
 
 RUN = uv run --env-file .env
@@ -45,6 +45,11 @@ scale:
 # Задача без observation: DELIVERY_LIMIT + 1 попыток, потом DLQ
 poison:
 	docker compose run --rm --entrypoint python source -m scoring.poison
+
+# Чат с дежурным агентом, нужен LLM_API_KEY в .env.
+# PWD задаёт путь, по которому каталог монтируется в контейнер; при `make -C` он был бы чужим
+agent:
+	PWD=$(CURDIR) docker compose --profile agent run --rm agent
 
 # Процессы на хосте, без контейнеров (эксперимент из прошлой работы)
 api:

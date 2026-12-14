@@ -5,6 +5,7 @@
 #   docker compose --profile observability up -d      плюс логи, трейсы, метрики и Grafana
 #   docker compose run --rm source --limit 6000       пакет из реплеев
 #   docker compose up -d --scale worker=2             второй воркер
+#   make agent                                        чат с дежурным агентом
 
 include:
   - observability/compose.yaml
@@ -20,6 +21,7 @@ x-app: &app
   build:
     context: ..
     dockerfile: scoring/Dockerfile
+    target: runtime
   environment: &app-env
     RABBIT_URL: amqp://guest:guest@rabbitmq:5672/
     DATABASE_URL: postgresql+asyncpg://scoring:scoring@postgres:5432/scoring
@@ -106,6 +108,49 @@ services:
     volumes:
       - ${REPLAYS_DIR:-../mlflow/data/league/replays}:/data/replays:ro
     scale: 0
+    restart: "no"
+
+  # Дежурный агент: `make agent`. Управляет стендом через docker compose и сокет хоста.
+  # Каталог проекта смонтирован по тому же абсолютному пути, что и на хосте: compose внутри
+  # читает compose.yaml и .env, а относительные bind-пути должны совпасть с путями хоста.
+  # PWD в окружении нужен самой интерполяции ${PWD} при вызовах compose из контейнера
+  agent:
+    <<: *app
+    image: scoring-agent:local
+    build:
+      context: ..
+      dockerfile: scoring/Dockerfile
+      target: agent
+    profiles: [agent]
+    command: ["python", "-m", "scoring.agent"]
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: scoring-agent
+      # JSON-логи печатаются в тот же терминал, что и чат, поэтому по умолчанию только
+      # предупреждения. Вызовы инструментов всё равно видны спанами в Tempo
+      LOG_LEVEL: ${AGENT_LOG_LEVEL:-WARNING}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://ftii.llm.actcognitive.org/v1}
+      LLM_MODEL: ${LLM_MODEL:-bonsai2-27b}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_THINKING: ${LLM_THINKING:-false}
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      TEMPO_URL: http://tempo:3200
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      RABBIT_MANAGEMENT_URL: http://rabbitmq:15672
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-scoring}
+      COMPOSE_DIR: ${PWD}
+      PWD: ${PWD}
+    # Пользователь образа 10001 читает сокет через группу его владельца на хосте
+    group_add:
+      - "${DOCKER_GID:-116}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${PWD}:${PWD}:ro
+    working_dir: ${PWD}
+    stdin_open: true
+    tty: true
     restart: "no"
 
   rabbitmq:

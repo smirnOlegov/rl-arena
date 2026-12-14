@@ -42,3 +42,12 @@ WORKDIR /app
 COPY --from=builder --chown=10001:10001 /app/.venv /app/.venv
 
 USER 10001:10001
+
+FROM docker:29-cli AS docker-cli
+
+# Агенту нужен docker compose, чтобы масштабировать воркеры и запускать источник через
+# сокет хоста. В остальных образах CLI нет: compose собирает их с target runtime
+FROM runtime AS agent
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose \
+    /usr/local/libexec/docker/cli-plugins/docker-compose
