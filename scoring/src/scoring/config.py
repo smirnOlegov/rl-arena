@@ -35,6 +35,23 @@ class Settings(BaseSettings):
     otel_service_name: str = "scoring"
     otel_sdk_disabled: bool = False
 
+    # Агент: модель и адреса сервисов, которые он опрашивает. По умолчанию порты на хосте,
+    # в контейнере агента compose подставляет имена сервисов в сети scoring_default
+    # Учебный шлюз совместим с OpenAI API; ключ только в .env
+    llm_base_url: str = "https://ftii.llm.actcognitive.org/v1"
+    llm_model: str = "bonsai2-27b"
+    llm_api_key: str = ""
+    # Рассуждения шлюза: точнее на цепочках из нескольких инструментов, но ответ дольше
+    llm_thinking: bool = False
+    prometheus_url: str = "http://localhost:9090"
+    loki_url: str = "http://localhost:3100"
+    tempo_url: str = "http://localhost:3200"
+    grafana_url: str = "http://localhost:3000"
+    grafana_admin_password: str = "admin"  # noqa: S105 пароль стенда, как в compose
+    rabbit_management_url: str = "http://localhost:15672"
+    compose_project: str = "scoring"
+    compose_dir: Path = Path(".")
+
 
 def get_settings() -> Settings:
     return Settings()
