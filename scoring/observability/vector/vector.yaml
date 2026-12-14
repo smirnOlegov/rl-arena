@@ -22,10 +22,17 @@ transforms:
       .level = downcase(string(record.level) ?? "unknown")
       .env = "${DEPLOY_ENV}"
 
+  # Ответы дежурного агента в его терминале — не логи. Его JSON-записи идут с
+  # service=scoring-agent и проходят, а строки чата получают имя compose-сервиса
+  drop_chat:
+    type: filter
+    inputs: [labels]
+    condition: .service != "agent"
+
 sinks:
   loki:
     type: loki
-    inputs: [labels]
+    inputs: [drop_chat]
     endpoint: http://loki:3100
     encoding:
       codec: text
