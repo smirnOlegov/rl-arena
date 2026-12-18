@@ -4,6 +4,8 @@
 RUN = uv run --env-file .env
 PORT ?= 8001
 WORKERS ?= 2
+# GID владельца docker.sock: агент читает сокет через группу. Явное значение в окружении главнее
+DOCKER_GID ?= $(shell stat -c %g /var/run/docker.sock 2>/dev/null)
 
 install:
 	uv sync
@@ -49,7 +51,7 @@ poison:
 # Чат с дежурным агентом, нужен LLM_API_KEY в .env.
 # PWD задаёт путь, по которому каталог монтируется в контейнер; при `make -C` он был бы чужим
 agent:
-	PWD=$(CURDIR) docker compose --profile agent run --rm agent
+	PWD=$(CURDIR) $(if $(DOCKER_GID),DOCKER_GID=$(DOCKER_GID)) docker compose --profile agent run --rm agent
 
 # Процессы на хосте, без контейнеров (эксперимент из прошлой работы)
 api:
